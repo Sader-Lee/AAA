@@ -1,75 +1,183 @@
 package dao;
 
 import entity.User;
+import util.DBUtil;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
 public class UserDaoImpl implements UserDao {
-    private static List<User> users = new ArrayList<>();
-
-    // 静态代码块：预设管理员（userType=1）
-    static {
-        User admin = new User(999, "admin", "admin123", 0, 1);
-        users.add(admin);
-
-        // 2. 新增：预设普通用户（userType=0）
-        User normalUser = new User(1, "普通用户001", "123456", 50.0, 0);
-        users.add(normalUser);
-    }
-
-    @Override
-    public boolean addUser(User user) {
-        return users.add(user);
-    }
 
     @Override
     public User findById(int userId) {
-        for (User user : users) {
-            if (user.getUserId() == userId) {
-                return user;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "SELECT * FROM user WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, userId);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return new User(
+                        rs.getInt("user_id"),
+                        rs.getString("user_name"),
+                        rs.getString("password"),
+                        rs.getDouble("balance"),
+                        rs.getInt("user_type")
+                );
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+                if (rs != null) rs.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
             }
         }
         return null;
     }
 
     @Override
-    public boolean updateBalance(int userId, double newBalance) {
-        User user = findById(userId);
-        if (user == null) {
+    public boolean addUser(User user) {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "INSERT INTO user VALUES (?, ?, ?, ?, ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, user.getUserId());
+            ps.setString(2, user.getUserName());
+            ps.setString(3, user.getPassword());
+            ps.setDouble(4, user.getBalance());
+            ps.setInt(5, user.getUserType());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
             return false;
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
         }
-        user.setBalance(newBalance);
-        return true;
     }
 
     @Override
     public boolean updateUser(User user) {
-        // 1. 根据用户ID找到要更新的用户
-        User oldUser = findById(user.getUserId());
-        if (oldUser == null) {
-            return false; // 用户不存在，更新失败
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "UPDATE user SET user_name=?, password=?, balance=?, user_type=? WHERE user_id=?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, user.getUserName());
+            ps.setString(2, user.getPassword());
+            ps.setDouble(3, user.getBalance());
+            ps.setInt(4, user.getUserType());
+            ps.setInt(5, user.getUserId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
         }
-        // 2. 更新用户的所有属性（用户名、密码、余额、权限）
-        oldUser.setUserName(user.getUserName());
-        oldUser.setPassword(user.getPassword());
-        oldUser.setBalance(user.getBalance());
-        oldUser.setUserType(user.getUserType());
-        return true; // 更新成功
-    }
-    @Override
-    public List<User> findAllUsers() {
-        // 返回所有用户的列表副本（避免外部直接修改内部存储）
-        return new ArrayList<>(users);
     }
 
-    public boolean recharge(int userId, double amount) {
-        // 1. 根据用户ID找到用户
-        User user = findById(userId);
-        if (user == null) {
-            return false; // 用户不存在，充值失败
+    @Override
+    public List<User> findAllUsers() {
+        List<User> users = new ArrayList<>();
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "SELECT * FROM user";
+            ps = conn.prepareStatement(sql);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                users.add(new User(
+                        rs.getInt("user_id"),
+                        rs.getString("user_name"),
+                        rs.getString("password"),
+                        rs.getDouble("balance"),
+                        rs.getInt("user_type")
+                ));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+                if (rs != null) rs.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
         }
-        // 2. 充值（余额 = 原余额 + 充值金额）
-        user.setBalance(user.getBalance() + amount);
-        return true; // 充值成功
+        return users;
+    }
+
+    @Override
+    public boolean recharge(int userId, double amount) {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "UPDATE user SET balance = balance + ? WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setDouble(1, amount);
+            ps.setInt(2, userId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    @Override
+    public boolean updateBalance(int userId, double newBalance) {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "UPDATE user SET balance = ? WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setDouble(1, newBalance);
+            ps.setInt(2, userId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
     }
 }

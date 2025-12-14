@@ -1,64 +1,142 @@
 package dao;
 
 import entity.CostRecord;
-import java.text.SimpleDateFormat;
+import util.DBUtil;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
-// 消费记录DAO实现（消费记录查询核心）
 public class CostRecordDaoImpl implements CostRecordDao {
-    // 静态列表模拟消费记录数据库
-    private static List<CostRecord> costRecords = new ArrayList<>();
-    private static int nextId = 1; // 自增ID
-    // 新增日期格式化工具（修复未定义问题）
-    private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
 
-    // 新增消费记录
     @Override
     public boolean addCostRecord(CostRecord record) {
-        record.setCostId(nextId++); // 修正：原代码误写为setRecordId，应匹配CostRecord的costId字段
-        costRecords.add(record);
-        return true;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "INSERT INTO cost_record (record_id, total_cost, pay_time, pay_status) VALUES (?, ?, ?, ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, record.getRecordId());
+            ps.setBigDecimal(2, record.getTotalCost());
+            ps.setTimestamp(3, new java.sql.Timestamp(record.getPayTime().getTime()));
+            ps.setString(4, record.getPayStatus());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
     }
 
-    // 按用户ID查消费记录
     @Override
     public List<CostRecord> findByUserId(int userId) {
-        List<CostRecord> userRecords = new ArrayList<>();
-        for (CostRecord record : costRecords) {
-            // 注意：CostRecord本身没有userId字段，此处逻辑修正为通过recordId关联查询（实际业务需关联LoginRecord）
-            // 临时调整：假设保留此方法结构，实际需根据业务完善关联逻辑
-            userRecords.add(record);
+        List<CostRecord> records = new ArrayList<>();
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            // 关联查询：通过login_record关联用户ID
+            String sql = "SELECT c.* FROM cost_record c " +
+                    "JOIN login_record l ON c.record_id = l.record_id " +
+                    "WHERE l.user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, userId);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                CostRecord record = new CostRecord();
+                record.setCostId(rs.getInt("cost_id"));
+                record.setRecordId(rs.getInt("record_id"));
+                record.setTotalCost(rs.getBigDecimal("total_cost"));
+                record.setPayTime(rs.getTimestamp("pay_time"));
+                record.setPayStatus(rs.getString("pay_status"));
+                records.add(record);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+                if (rs != null) rs.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
         }
-        return userRecords;
+        return records;
     }
 
-    // 管理员查所有消费记录
     @Override
     public List<CostRecord> findAllRecords() {
-        return new ArrayList<>(costRecords);
+        List<CostRecord> records = new ArrayList<>();
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            String sql = "SELECT * FROM cost_record";
+            ps = conn.prepareStatement(sql);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                CostRecord record = new CostRecord();
+                record.setCostId(rs.getInt("cost_id"));
+                record.setRecordId(rs.getInt("record_id"));
+                record.setTotalCost(rs.getBigDecimal("total_cost"));
+                record.setPayTime(rs.getTimestamp("pay_time"));
+                record.setPayStatus(rs.getString("pay_status"));
+                records.add(record);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+                if (rs != null) rs.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
+        return records;
     }
 
     @Override
     public BigDecimal sumTodayCost() {
-        // 1. 获取今日日期的字符串形式（如“2025-12-14”）
-        String today = dateFormat.format(new Date());
-        // 2. 初始化总消费为0
-        BigDecimal total = BigDecimal.ZERO;
-
-        // 3. 遍历所有消费记录，筛选“今日”的记录并累加金额
-        for (CostRecord record : costRecords) {
-            // 取记录的结算时间对应的日期
-            String recordDate = dateFormat.format(record.getPayTime());
-            // 若记录日期等于今日，则累加消费金额
-            if (today.equals(recordDate)) {
-                total = total.add(record.getTotalCost()); // 直接使用CostRecord的totalCost字段
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            // 查询今日（按日期）的总消费
+            String sql = "SELECT SUM(total_cost) AS total FROM cost_record " +
+                    "WHERE DATE(pay_time) = CURDATE()";
+            ps = conn.prepareStatement(sql);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                BigDecimal total = rs.getBigDecimal("total");
+                return total != null ? total : BigDecimal.ZERO;
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.closeConnection(conn);
+            try {
+                if (ps != null) ps.close();
+                if (rs != null) rs.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
             }
         }
-
-        // 4. 若今日无消费，返回0；否则返回总金额
-        return total.compareTo(BigDecimal.ZERO) == 0 ? BigDecimal.ZERO : total;
+        return BigDecimal.ZERO;
     }
 }

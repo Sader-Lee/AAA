@@ -1,6 +1,3 @@
-
-package test.java;
-
 import service.*;
 import entity.User;
 import dao.SeatDaoImpl;
@@ -9,7 +6,7 @@ import java.util.Date;
 import java.util.Scanner;
 import java.util.InputMismatchException;
 
-public class MainTest {
+public class Main {
     // 服务类初始化
     private static UserService userService = new UserService();
     private static LoginService loginService = new LoginService();

@@ -31,4 +31,11 @@ public class Seat {
     public void setSeatStatus(int seatStatus) { this.seatStatus = seatStatus; }
     public int getFaultStatus() { return faultStatus; }
     public void setFaultStatus(int faultStatus) { this.faultStatus = faultStatus; }
+    @Override
+    public String toString() {
+        return "座位ID：" + seatId
+                + "，座位号：" + seatNum
+                + "，类型：" + seatType
+                + "（状态：" + (seatStatus == 0 ? "空闲" : "占用") + "）";
+    }
 }

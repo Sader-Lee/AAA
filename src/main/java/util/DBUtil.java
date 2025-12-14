@@ -18,7 +18,7 @@ public class DBUtil {
             Class.forName("com.mysql.cj.jdbc.Driver");
             // 建立连接
             conn = DriverManager.getConnection(URL, USER, PASSWORD);
-            System.out.println("数据库连接成功！");
+           // System.out.println("数据库连接成功！");
         } catch (ClassNotFoundException e) {
             System.err.println("驱动加载失败：可能是驱动包没添加正确");
             e.printStackTrace();
@@ -34,7 +34,7 @@ public class DBUtil {
         if (conn != null) {
             try {
                 conn.close();
-                System.out.println("连接已关闭");
+               // System.out.println("连接已关闭");
             } catch (SQLException e) {
                 e.printStackTrace();
             }
